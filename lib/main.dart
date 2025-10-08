@@ -1,5 +1,12 @@
-
-
+// ملف: main.dart
+// وصف: تطبيق سبحة إلكترونية بسيط بملف واحد (Flutter)
+// يعمل على Android و Web. مصمّم لتشغيله في Visual Studio Code.
+// سلوك الزر: عند كل ضغطة يزيد العداد، وعند الوصول إلى 33 ينتقل تلقائياً إلى الذكر التالي
+// التتابع: "سبحان الله" -> "الحمد لله" -> "الله أكبر" -> ثم يعود.
+// تعليمات سريعة للتشغيل:
+// 1) تأكد من تثبيت Flutter وتهيئة Android SDK و/أو دعم الويب.
+// 2) افتح المجلد في VS Code.
+// 3) شغّل: "flutter run -d chrome" (للوِب) أو "flutter run" لاختيار جهاز Android.
 
 
 import 'package:flutter/material.dart';
@@ -170,4 +177,3 @@ class _TasbihHomeState extends State<TasbihHome> {
     );
   }
 }
-
