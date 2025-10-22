@@ -1,174 +1,275 @@
-// ملف: main.dart
-// وصف: تطبيق سبحة إلكترونية بسيط بملف واحد (Flutter)
-// يعمل على Android و Web. مصمّم لتشغيله في Visual Studio Code.
-// سلوك الزر: عند كل ضغطة يزيد العداد، وعند الوصول إلى 33 ينتقل تلقائياً إلى الذكر التالي
-// التتابع: "سبحان الله" -> "الحمد لله" -> "الله أكبر" -> ثم يعود.
-// تعليمات سريعة للتشغيل:
-// 1) تأكد من تثبيت Flutter وتهيئة Android SDK و/أو دعم الويب.
-// 2) افتح المجلد في VS Code.
-// 3) شغّل: "flutter run -d chrome" (للوِب) أو "flutter run" لاختيار جهاز Android.
 
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 
 void main() {
-  runApp(const TasbihApp());
+  runApp(const TodoApp());
 }
 
-class TasbihApp extends StatelessWidget {
-  const TasbihApp({super.key});
+class TodoApp extends StatelessWidget {
+  const TodoApp({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'سبحة إلكترونية',
       debugShowCheckedModeBanner: false,
+      title: 'قائمة المهام',
       theme: ThemeData(
+        primarySwatch: Colors.teal,
         useMaterial3: true,
-        brightness: Brightness.light,
-        fontFamily: 'Roboto',
       ),
-      home: const TasbihHome(),
+      home: const TodoHomePage(),
     );
   }
 }
 
-class TasbihHome extends StatefulWidget {
-  const TasbihHome({super.key});
+class Task {
+  String id;
+  String title;
+  bool done;
 
-  @override
-  State<TasbihHome> createState() => _TasbihHomeState();
+  Task({required this.id, required this.title, this.done = false});
+
+  factory Task.fromJson(Map<String, dynamic> json) => Task(
+        id: json['id'] as String,
+        title: json['title'] as String,
+        done: json['done'] as bool,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'done': done,
+      };
 }
 
-class _TasbihHomeState extends State<TasbihHome> {
-  final List<String> _phrases = ['سبحان الله', 'الحمد لله', 'الله أكبر'];
-  int _phraseIndex = 0; // مؤشر الذكر الحالي
-  int _count = 0; // عداد الضغطات (من 0 إلى 33)
+class TodoHomePage extends StatefulWidget {
+  const TodoHomePage({Key? key}) : super(key: key);
 
-  void _increment() {
-    setState(() {
-      _count += 1;
-      // هزّة/اهتزاز قصير على أندرويد (إن وُجد)، و/أو هابتيك
-      try {
-        HapticFeedback.selectionClick();
-      } catch (_) {}
+  @override
+  State<TodoHomePage> createState() => _TodoHomePageState();
+}
 
-      if (_count >= 33) {
-        // عند الوصول إلى 33، عدّاد يرجع للصفر والانتقال للذكر التالي
-        _count = 0;
-        _phraseIndex = (_phraseIndex + 1) % _phrases.length;
-        // تأثير هابتيك أقوى عند تبديل الذكر
-        try {
-          HapticFeedback.mediumImpact();
-        } catch (_) {}
-      }
-    });
+class _TodoHomePageState extends State<TodoHomePage> {
+  final TextEditingController _controller = TextEditingController();
+  final String _storageKey = 'todo_tasks_v1';
+  List<Task> _tasks = [];
+  late SharedPreferences _prefs;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTasks();
   }
 
-  void _resetAll() {
+  Future<void> _loadTasks() async {
+    _prefs = await SharedPreferences.getInstance();
+    final String? raw = _prefs.getString(_storageKey);
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final List<dynamic> decoded = jsonDecode(raw) as List<dynamic>;
+        _tasks = decoded
+            .map((e) => Task.fromJson(e as Map<String, dynamic>))
+            .toList();
+      } catch (e) {
+        // If parsing fails, start with empty list
+        _tasks = [];
+      }
+    }
+    setState(() {});
+  }
+
+  Future<void> _saveTasks() async {
+    final String raw = jsonEncode(_tasks.map((t) => t.toJson()).toList());
+    await _prefs.setString(_storageKey, raw);
+  }
+
+  void _addTask(String title) {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) return;
+    final task = Task(id: DateTime.now().millisecondsSinceEpoch.toString(), title: trimmed);
     setState(() {
-      _count = 0;
-      _phraseIndex = 0;
+      _tasks.insert(0, task);
+      _controller.clear();
     });
+    _saveTasks();
+  }
+
+  void _toggleDone(int index) {
+    setState(() {
+      _tasks[index].done = !_tasks[index].done;
+    });
+    _saveTasks();
+  }
+
+  void _deleteTask(int index) {
+    final removed = _tasks.removeAt(index);
+    setState(() {});
+    _saveTasks();
+
+    // SnackBar with undo
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('تم حذف: "${removed.title}"'),
+        action: SnackBarAction(
+          label: 'تراجع',
+          onPressed: () {
+            setState(() {
+              _tasks.insert(index, removed);
+            });
+            _saveTasks();
+          },
+        ),
+      ),
+    );
+  }
+
+  void _editTask(int index) async {
+    final controller = TextEditingController(text: _tasks[index].title);
+    final result = await showDialog<String?>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('تعديل المهمة'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          onSubmitted: (v) => Navigator.of(context).pop(v),
+          decoration: const InputDecoration(hintText: 'اكتب المهمة هنا'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(null),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(controller.text),
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+
+    if (result != null) {
+      final trimmed = result.trim();
+      if (trimmed.isEmpty) return;
+      setState(() {
+        _tasks[index].title = trimmed;
+      });
+      _saveTasks();
+    }
+  }
+
+  void _clearCompleted() {
+    setState(() {
+      _tasks.removeWhere((t) => t.done);
+    });
+    _saveTasks();
   }
 
   @override
   Widget build(BuildContext context) {
-    final phrase = _phrases[_phraseIndex];
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('سبحة إلكترونية'),
-        centerTitle: true,
-        elevation: 2,
-      ),
-      body: SafeArea(
-        child: Center(
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('قائمة المهام'),
+          actions: [
+            IconButton(
+              tooltip: 'حذف المكتمل',
+              onPressed: _tasks.any((t) => t.done) ? _clearCompleted : null,
+              icon: const Icon(Icons.delete_sweep),
+            ),
+          ],
+        ),
+        body: SafeArea(
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              // عرض الذكر الحالي
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12.0, horizontal: 18.0),
-                child: Column(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
                   children: [
-                    Text(
-                      phrase,
-                      textDirection: TextDirection.rtl,
-                      style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'العدد: $_count / 33',
-                      textDirection: TextDirection.rtl,
-                      style: const TextStyle(fontSize: 18),
+                    Expanded(
+                      child: TextField(
+                        controller: _controller,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: _addTask,
+                        decoration: InputDecoration(
+                          hintText: 'أضف مهمة جديدة',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          suffixIcon: IconButton(
+                            tooltip: 'إضافة',
+                            onPressed: () => _addTask(_controller.text),
+                            icon: const Icon(Icons.add),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
 
-              const SizedBox(height: 24),
-
-              // الزر الكبير الوحيد
-              GestureDetector(
-                onTap: _increment,
-                onLongPress: _resetAll, // ضغط طويل لإعادة التعيين الكاملة
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 220, minHeight: 220),
-                  child: ElevatedButton(
-                    onPressed: _increment,
-                    style: ElevatedButton.styleFrom(
-                      shape: const CircleBorder(),
-                      padding: const EdgeInsets.all(24),
-                      elevation: 6,
-                      textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Icon(Icons.fingerprint, size: 56),
-                        SizedBox(height: 8),
-                        Text('اضغط للعد', textDirection: TextDirection.rtl),
-                        SizedBox(height: 2),
-                        Text('(ضغط طويل لإعادة)', textDirection: TextDirection.rtl, style: TextStyle(fontSize: 12)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 18),
-
-              // أزرار ثانوية بسيطة (اختيارية)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      setState(() {
-                        // الانتقال إلى الذكر السابق
-                        _phraseIndex = (_phraseIndex - 1) % _phrases.length;
-                        if (_phraseIndex < 0) _phraseIndex += _phrases.length;
-                        _count = 0;
-                      });
-                    },
-                    icon: const Icon(Icons.arrow_back),
-                    label: const Text('الذكر السابق'),
-                  ),
-                  const SizedBox(width: 12),
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      setState(() {
-                        // الانتقال إلى الذكر التالي
-                        _phraseIndex = (_phraseIndex + 1) % _phrases.length;
-                        _count = 0;
-                      });
-                    },
-                    icon: const Icon(Icons.arrow_forward),
-                    label: const Text('الذكر التالي'),
-                  ),
-                ],
+              Expanded(
+                child: _tasks.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            Icon(Icons.inbox, size: 64),
+                            SizedBox(height: 12),
+                            Text('لا توجد مهام — أضف مهمة جديدة'),
+                          ],
+                        ),
+                      )
+                    : ReorderableListView.builder(
+                        onReorder: (oldIndex, newIndex) {
+                          setState(() {
+                            if (newIndex > oldIndex) newIndex -= 1;
+                            final item = _tasks.removeAt(oldIndex);
+                            _tasks.insert(newIndex, item);
+                          });
+                          _saveTasks();
+                        },
+                        itemCount: _tasks.length,
+                        buildDefaultDragHandles: true,
+                        itemBuilder: (context, index) {
+                          final task = _tasks[index];
+                          return Dismissible(
+                            key: ValueKey(task.id),
+                            direction: DismissDirection.startToEnd,
+                            onDismissed: (_) => _deleteTask(index),
+                            background: Container(
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(right: 20),
+                              color: Colors.redAccent,
+                              child: const Icon(Icons.delete, color: Colors.white),
+                            ),
+                            child: ListTile(
+                              leading: ReorderableDragStartListener(
+                                index: index,
+                                child: const Icon(Icons.drag_handle),
+                              ),
+                              title: Text(
+                                task.title,
+                                style: TextStyle(
+                                  decoration: task.done ? TextDecoration.lineThrough : null,
+                                ),
+                              ),
+                              onTap: () => _toggleDone(index),
+                              onLongPress: () => _editTask(index),
+                              trailing: Checkbox(
+                                value: task.done,
+                                onChanged: (_) => _toggleDone(index),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
               ),
             ],
           ),
