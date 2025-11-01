@@ -1,280 +1,255 @@
-
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
+import 'dart:io';
+import 'package:image_picker/image_picker.dart';
 
 void main() {
-  runApp(const TodoApp());
+  runApp(const MyApp());
 }
 
-class TodoApp extends StatelessWidget {
-  const TodoApp({Key? key}) : super(key: key);
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'قائمة المهام',
       theme: ThemeData(
         primarySwatch: Colors.teal,
-        useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFFF2F6F7),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.teal,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
       ),
-      home: const TodoHomePage(),
+      home: const ResumePage(),
     );
   }
 }
 
-class Task {
-  String id;
-  String title;
-  bool done;
-
-  Task({required this.id, required this.title, this.done = false});
-
-  factory Task.fromJson(Map<String, dynamic> json) => Task(
-        id: json['id'] as String,
-        title: json['title'] as String,
-        done: json['done'] as bool,
-      );
-
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'done': done,
-      };
-}
-
-class TodoHomePage extends StatefulWidget {
-  const TodoHomePage({Key? key}) : super(key: key);
+class ResumePage extends StatelessWidget {
+  const ResumePage({super.key});
 
   @override
-  State<TodoHomePage> createState() => _TodoHomePageState();
-}
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('CV / Resume'),
+        centerTitle: true,
+        backgroundColor: Colors.teal,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth > 700;
 
-class _TodoHomePageState extends State<TodoHomePage> {
-  final TextEditingController _controller = TextEditingController();
-  final String _storageKey = 'todo_tasks_v1';
-  List<Task> _tasks = [];
-  late SharedPreferences _prefs;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadTasks();
-  }
-
-  Future<void> _loadTasks() async {
-    _prefs = await SharedPreferences.getInstance();
-    final String? raw = _prefs.getString(_storageKey);
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        final List<dynamic> decoded = jsonDecode(raw) as List<dynamic>;
-        _tasks = decoded
-            .map((e) => Task.fromJson(e as Map<String, dynamic>))
-            .toList();
-      } catch (e) {
-        // If parsing fails, start with empty list
-        _tasks = [];
-      }
-    }
-    setState(() {});
-  }
-
-  Future<void> _saveTasks() async {
-    final String raw = jsonEncode(_tasks.map((t) => t.toJson()).toList());
-    await _prefs.setString(_storageKey, raw);
-  }
-
-  void _addTask(String title) {
-    final trimmed = title.trim();
-    if (trimmed.isEmpty) return;
-    final task = Task(id: DateTime.now().millisecondsSinceEpoch.toString(), title: trimmed);
-    setState(() {
-      _tasks.insert(0, task);
-      _controller.clear();
-    });
-    _saveTasks();
-  }
-
-  void _toggleDone(int index) {
-    setState(() {
-      _tasks[index].done = !_tasks[index].done;
-    });
-    _saveTasks();
-  }
-
-  void _deleteTask(int index) {
-    final removed = _tasks.removeAt(index);
-    setState(() {});
-    _saveTasks();
-
-    // SnackBar with undo
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('تم حذف: "${removed.title}"'),
-        action: SnackBarAction(
-          label: 'تراجع',
-          onPressed: () {
-            setState(() {
-              _tasks.insert(index, removed);
-            });
-            _saveTasks();
+            return isWide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      Expanded(flex: 3, child: ResumeCard()),
+                      SizedBox(width: 16),
+                      Expanded(flex: 2, child: SkillsSection()),
+                    ],
+                  )
+                : ListView(
+                    children: const [
+                      ResumeCard(),
+                      SizedBox(height: 16),
+                      SkillsSection(),
+                    ],
+                  );
           },
         ),
       ),
     );
   }
+}
 
-  void _editTask(int index) async {
-    final controller = TextEditingController(text: _tasks[index].title);
-    final result = await showDialog<String?>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('تعديل المهمة'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          onSubmitted: (v) => Navigator.of(context).pop(v),
-          decoration: const InputDecoration(hintText: 'اكتب المهمة هنا'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(null),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            child: const Text('حفظ'),
-          ),
-        ],
-      ),
-    );
+class ResumeCard extends StatefulWidget {
+  const ResumeCard({super.key});
 
-    if (result != null) {
-      final trimmed = result.trim();
-      if (trimmed.isEmpty) return;
+  @override
+  State<ResumeCard> createState() => _ResumeCardState();
+}
+
+class _ResumeCardState extends State<ResumeCard> {
+  File? _image;
+
+  Future<void> _pickImage() async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? pickedFile = await picker.pickImage(source: ImageSource.gallery);
+    if (pickedFile != null) {
       setState(() {
-        _tasks[index].title = trimmed;
+        _image = File(pickedFile.path);
       });
-      _saveTasks();
     }
-  }
-
-  void _clearCompleted() {
-    setState(() {
-      _tasks.removeWhere((t) => t.done);
-    });
-    _saveTasks();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('قائمة المهام'),
-          actions: [
-            IconButton(
-              tooltip: 'حذف المكتمل',
-              onPressed: _tasks.any((t) => t.done) ? _clearCompleted : null,
-              icon: const Icon(Icons.delete_sweep),
-            ),
-          ],
-        ),
-        body: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _controller,
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: _addTask,
-                        decoration: InputDecoration(
-                          hintText: 'أضف مهمة جديدة',
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          suffixIcon: IconButton(
-                            tooltip: 'إضافة',
-                            onPressed: () => _addTask(_controller.text),
-                            icon: const Icon(Icons.add),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+    return Card(
+      color: Colors.white,
+      elevation: 6,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Center(
+              child: Text(
+                'CV',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.teal,
                 ),
               ),
-
-              Expanded(
-                child: _tasks.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            Icon(Icons.inbox, size: 64),
-                            SizedBox(height: 12),
-                            Text('لا توجد مهام — أضف مهمة جديدة'),
-                          ],
-                        ),
-                      )
-                    : ReorderableListView.builder(
-                        onReorder: (oldIndex, newIndex) {
-                          setState(() {
-                            if (newIndex > oldIndex) newIndex -= 1;
-                            final item = _tasks.removeAt(oldIndex);
-                            _tasks.insert(newIndex, item);
-                          });
-                          _saveTasks();
-                        },
-                        itemCount: _tasks.length,
-                        buildDefaultDragHandles: true,
-                        itemBuilder: (context, index) {
-                          final task = _tasks[index];
-                          return Dismissible(
-                            key: ValueKey(task.id),
-                            direction: DismissDirection.startToEnd,
-                            onDismissed: (_) => _deleteTask(index),
-                            background: Container(
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.only(right: 20),
-                              color: Colors.redAccent,
-                              child: const Icon(Icons.delete, color: Colors.white),
-                            ),
-                            child: ListTile(
-                              leading: ReorderableDragStartListener(
-                                index: index,
-                                child: const Icon(Icons.drag_handle),
-                              ),
-                              title: Text(
-                                task.title,
-                                style: TextStyle(
-                                  decoration: task.done ? TextDecoration.lineThrough : null,
-                                ),
-                              ),
-                              onTap: () => _toggleDone(index),
-                              onLongPress: () => _editTask(index),
-                              trailing: Checkbox(
-                                value: task.done,
-                                onChanged: (_) => _toggleDone(index),
-                              ),
-                            ),
-                          );
-                        },
+            ),
+            const Divider(thickness: 1.2),
+            const SizedBox(height: 10),
+            Center(
+              child: Stack(
+                alignment: Alignment.bottomRight,
+                children: [
+                  CircleAvatar(
+                    radius: 45,
+                    backgroundColor: Colors.grey[300],
+                    backgroundImage: _image != null ? FileImage(_image!) : null,
+                    child: _image == null
+                        ? const Icon(Icons.person, size: 45, color: Colors.white)
+                        : null,
+                  ),
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: InkWell(
+                      onTap: _pickImage,
+                      child: CircleAvatar(
+                        backgroundColor: Colors.teal,
+                        radius: 16,
+                        child: const Icon(Icons.camera_alt, color: Colors.white, size: 18),
                       ),
+                    ),
+                  )
+                ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 10),
+            const Center(
+              child: Text(
+                'abdallh hadie huobish',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.black87),
+              ),
+            ),
+            const Center(
+              child: Text(
+                '',
+                style: TextStyle(color: Colors.black54),
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text('Email:', style: TextStyle(fontWeight: FontWeight.bold)),
+            const Text('hbyshbdallh73@email.com'),
+            const SizedBox(height: 10),
+            const Text('Phone:', style: TextStyle(fontWeight: FontWeight.bold)),
+            const Text('+967778804690'),
+            const SizedBox(height: 20),
+            const Divider(thickness: 1.2),
+            const Text(
+              'Experience:',
+              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal),
+            ),
+            const SizedBox(height: 8),
+            const Text('مهنتي مبرمج مواقع او مطورمواقع وايب'),
+            const Text(''),
+            const SizedBox(height: 20),
+            Center(
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Downloading PDF...')),
+                  );
+                },
+                icon: const Icon(Icons.download),
+                label: const Text('Download PDF'),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
+
+class SkillsSection extends StatelessWidget {
+  const SkillsSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Card(
+          color: Colors.white,
+          elevation: 5,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Skills',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.teal),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: const [
+                    Chip(label: Text('Flutter'), backgroundColor: Color(0xFFE0F2F1)),
+                    Chip(label: Text('Dart'), backgroundColor: Color(0xFFE0F2F1)),
+                    Chip(label: Text('Firebase'), backgroundColor: Color(0xFFE0F2F1)),
+                    Chip(label: Text('Git'), backgroundColor: Color(0xFFE0F2F1)),
+                    Chip(label: Text('REST APIs'), backgroundColor: Color(0xFFE0F2F1)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Card(
+          color: Colors.white,
+          elevation: 5,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                Text(
+                  'More Info',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.teal),
+                ),
+                SizedBox(height: 8),
+                Text('Additional details like hobbies, languages, etc.'),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+
+
+
+
