@@ -1,113 +1,78 @@
 import 'package:flutter/material.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(MyApp());
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: const HomePage(),
+      home: HomePage(),
     );
   }
 }
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
-
   @override
-  State<HomePage> createState() => _HomePageState();
+  _HomePageState createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
-  // المتحكمات في الحقول
-  TextEditingController field1 = TextEditingController();
-  TextEditingController field2 = TextEditingController();
+  int _currentIndex = 0;
+
+  final List<Widget> _pages = [
+    Center(child: Text("الصفحة الرئيسية", style: TextStyle(fontSize: 25))),
+    Center(child: Text("صفحة البحث", style: TextStyle(fontSize: 25))),
+    Center(child: Text("صفحة الإعدادات", style: TextStyle(fontSize: 25))),
+    Center(child: Text("صفحة الحساب", style: TextStyle(fontSize: 25))),
+  ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("TextField Example")),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            TextField(
-              controller: field1,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                labelText: "الحقل الأول",
-              ),
-            ),
+      appBar: AppBar(
+        title: Text(""),
+        centerTitle: true,
+      ),
 
-            const SizedBox(height: 20),
+      body: _pages[_currentIndex],
 
-            TextField(
-              controller: field2,
-              decoration: const InputDecoration(
-                border: OutlineInputBorder(),
-                labelText: "الحقل الثاني",
-              ),
-            ),
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _currentIndex,
+        selectedItemColor: Colors.blue,
+        unselectedItemColor: Colors.grey,
 
-            const SizedBox(height: 30),
+        onTap: (index) {
+          setState(() {
+            _currentIndex = index;
+          });
+        },
 
-            ElevatedButton(
-              onPressed: () {
-                // نقل النص من الأول للثاني
-                setState(() {
-                  field2.text = field1.text;
-                });
-              },
-              child: const Text("نسخ النص للحقل الثاني"),
-            ),
-
-            const SizedBox(height: 20),
-
-            ElevatedButton(
-              onPressed: () {
-                // الانتقال مع تمرير البيانات
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => SecondPage(
-                      value: field1.text,   // تمرير النص
-                    ),
-                  ),
-                );
-              },
-              child: const Text("انتقال وتمرير المتغير"),
-            ),
-          ],
-        ),
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.home),
+            label: "الرئيسية",
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.search),
+            label: "البحث",
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.settings),
+            label: "الإعدادات",
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.person),
+            label: "الحساب",
+          ),
+        ],
       ),
     );
   }
 }
 
-
-class SecondPage extends StatelessWidget {
-  final String value;
-
-  const SecondPage({super.key, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text("Second Page")),
-      body: Center(
-        child: Text(
-          "القيمة المرسلة هي: $value",
-          style: const TextStyle(fontSize: 22),
-        ),
-      ),
-    );
-  }
-}
 
 
 
