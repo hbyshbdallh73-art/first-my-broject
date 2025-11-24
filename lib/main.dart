@@ -1,179 +1,78 @@
-// ملف: main.dart
-// وصف: تطبيق سبحة إلكترونية بسيط بملف واحد (Flutter)
-// يعمل على Android و Web. مصمّم لتشغيله في Visual Studio Code.
-// سلوك الزر: عند كل ضغطة يزيد العداد، وعند الوصول إلى 33 ينتقل تلقائياً إلى الذكر التالي
-// التتابع: "سبحان الله" -> "الحمد لله" -> "الله أكبر" -> ثم يعود.
-// تعليمات سريعة للتشغيل:
-// 1) تأكد من تثبيت Flutter وتهيئة Android SDK و/أو دعم الويب.
-// 2) افتح المجلد في VS Code.
-// 3) شغّل: "flutter run -d chrome" (للوِب) أو "flutter run" لاختيار جهاز Android.
-
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 void main() {
-  runApp(const TasbihApp());
+  runApp(MyApp());
 }
 
-class TasbihApp extends StatelessWidget {
-  const TasbihApp({super.key});
-
+class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'سبحة إلكترونية',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.light,
-        fontFamily: 'Roboto',
-      ),
-      home: const TasbihHome(),
+      home: HomePage(),
     );
   }
 }
 
-class TasbihHome extends StatefulWidget {
-  const TasbihHome({super.key});
-
+class HomePage extends StatefulWidget {
   @override
-  State<TasbihHome> createState() => _TasbihHomeState();
+  _HomePageState createState() => _HomePageState();
 }
 
-class _TasbihHomeState extends State<TasbihHome> {
-  final List<String> _phrases = ['سبحان الله', 'الحمد لله', 'الله أكبر'];
-  int _phraseIndex = 0; // مؤشر الذكر الحالي
-  int _count = 0; // عداد الضغطات (من 0 إلى 33)
+class _HomePageState extends State<HomePage> {
+  int _currentIndex = 0;
 
-  void _increment() {
-    setState(() {
-      _count += 1;
-      // هزّة/اهتزاز قصير على أندرويد (إن وُجد)، و/أو هابتيك
-      try {
-        HapticFeedback.selectionClick();
-      } catch (_) {}
-
-      if (_count >= 33) {
-        // عند الوصول إلى 33، عدّاد يرجع للصفر والانتقال للذكر التالي
-        _count = 0;
-        _phraseIndex = (_phraseIndex + 1) % _phrases.length;
-        // تأثير هابتيك أقوى عند تبديل الذكر
-        try {
-          HapticFeedback.mediumImpact();
-        } catch (_) {}
-      }
-    });
-  }
-
-  void _resetAll() {
-    setState(() {
-      _count = 0;
-      _phraseIndex = 0;
-    });
-  }
+  final List<Widget> _pages = [
+    Center(child: Text("الصفحة الرئيسية", style: TextStyle(fontSize: 25))),
+    Center(child: Text("صفحة البحث", style: TextStyle(fontSize: 25))),
+    Center(child: Text("صفحة الإعدادات", style: TextStyle(fontSize: 25))),
+    Center(child: Text("صفحة الحساب", style: TextStyle(fontSize: 25))),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final phrase = _phrases[_phraseIndex];
-
     return Scaffold(
       appBar: AppBar(
-        title: const Text('سبحة إلكترونية'),
+        title: Text(""),
         centerTitle: true,
-        elevation: 2,
       ),
-      body: SafeArea(
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // عرض الذكر الحالي
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12.0, horizontal: 18.0),
-                child: Column(
-                  children: [
-                    Text(
-                      phrase,
-                      textDirection: TextDirection.rtl,
-                      style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'العدد: $_count / 33',
-                      textDirection: TextDirection.rtl,
-                      style: const TextStyle(fontSize: 18),
-                    ),
-                  ],
-                ),
-              ),
 
-              const SizedBox(height: 24),
+      body: _pages[_currentIndex],
 
-              // الزر الكبير الوحيد
-              GestureDetector(
-                onTap: _increment,
-                onLongPress: _resetAll, // ضغط طويل لإعادة التعيين الكاملة
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 220, minHeight: 220),
-                  child: ElevatedButton(
-                    onPressed: _increment,
-                    style: ElevatedButton.styleFrom(
-                      shape: const CircleBorder(),
-                      padding: const EdgeInsets.all(24),
-                      elevation: 6,
-                      textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Icon(Icons.fingerprint, size: 56),
-                        SizedBox(height: 8),
-                        Text('اضغط للعد', textDirection: TextDirection.rtl),
-                        SizedBox(height: 2),
-                        Text('(ضغط طويل لإعادة)', textDirection: TextDirection.rtl, style: TextStyle(fontSize: 12)),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _currentIndex,
+        selectedItemColor: Colors.blue,
+        unselectedItemColor: Colors.grey,
 
-              const SizedBox(height: 18),
+        onTap: (index) {
+          setState(() {
+            _currentIndex = index;
+          });
+        },
 
-              // أزرار ثانوية بسيطة (اختيارية)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      setState(() {
-                        // الانتقال إلى الذكر السابق
-                        _phraseIndex = (_phraseIndex - 1) % _phrases.length;
-                        if (_phraseIndex < 0) _phraseIndex += _phrases.length;
-                        _count = 0;
-                      });
-                    },
-                    icon: const Icon(Icons.arrow_back),
-                    label: const Text('الذكر السابق'),
-                  ),
-                  const SizedBox(width: 12),
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      setState(() {
-                        // الانتقال إلى الذكر التالي
-                        _phraseIndex = (_phraseIndex + 1) % _phrases.length;
-                        _count = 0;
-                      });
-                    },
-                    icon: const Icon(Icons.arrow_forward),
-                    label: const Text('الذكر التالي'),
-                  ),
-                ],
-              ),
-            ],
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(Icons.home),
+            label: "الرئيسية",
           ),
-        ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.search),
+            label: "البحث",
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.settings),
+            label: "الإعدادات",
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.person),
+            label: "الحساب",
+          ),
+        ],
       ),
     );
   }
 }
+
+
+
+
